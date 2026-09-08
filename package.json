@@ -42,5 +42,11 @@
     "eslint-plugin-react": "^7.31.8",
     "react-native-svg-transformer": "^1.0.0"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "tar": "^6.2.1"
+  },
+  "resolutions": {
+    "tar": "^6.2.1"
+  }
 }
