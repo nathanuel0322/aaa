@@ -50,8 +50,8 @@ export default function Home ({ passedDate }) {
           setCounter(gottencounter)
         }
       })
-      await GlobalFunctions.getString('currentTime').then(async (storedcurrentime) => {
-        setCurrentTime(storedcurrentime)
+      await GlobalFunctions.getString('currentTime').then(async (storedcurrenttime) => {
+        setCurrentTime(storedcurrenttime)
       })
       await GlobalFunctions.getString('startTextAmpm').then((getresult) => {
         setStartTextAmpm(getresult)
