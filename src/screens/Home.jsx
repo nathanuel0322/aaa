@@ -2,7 +2,7 @@
 /* eslint-disable react/prop-types */
 import React, { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native'
-import { doc, setDoc, GeoPoint, onSnapshot } from 'firebase/firestore'
+import { doc, setDoc, GeoPoint } from 'firebase/firestore'
 import BottomSheet from '@gorhom/bottom-sheet'
 import { Feather } from '@expo/vector-icons'
 import { auth, firestore } from '../../firebase'
@@ -34,12 +34,7 @@ export default function Home ({ passedDate }) {
         setName(auth.currentUser.displayName)
       }
     })
-    GlobalFunctions.getHoursDoc().then((returneddoc) => {
-      setFileHolder(returneddoc)
-    })
-    const unsubscribe = onSnapshot(doc(firestore, 'Data', 'HoursWorked'), (snap) => {
-      if (snap) { setFileHolder(snap.data()) }
-    })
+    const unsubscribe = GlobalFunctions.subscribeWeekOfHours(new Date(), setFileHolder)
     GlobalFunctions.getObject('isClockedin').then(async (clockedin) => {
       if (clockedin) {
         setIsClockedIn(clockedin)
@@ -113,49 +108,38 @@ export default function Home ({ passedDate }) {
             }
           })
           GlobalFunctions.storeObject('dateonpress', currentDate)
-          let nomilitarytime = currentDate.getHours()
-          let ampm = 'AM'
-          if (currentDate.getHours() > 12) {
-            nomilitarytime = currentDate.getHours() - 12
-            ampm = 'PM'
-          } else if (currentDate.getHours() === 0) {
-            nomilitarytime = 12
-          }
-          const time = nomilitarytime + ':' + String(currentDate.getMinutes()).padStart(2, '0')
+          const ampm = currentDate.getHours() >= 12 ? 'PM' : 'AM'
+          const time = (currentDate.getHours() % 12 || 12) + ':' + String(currentDate.getMinutes()).padStart(2, '0')
 
           if (!isClockedIn) { setCurrentTime(time); GlobalFunctions.storeString('currentTime', time); setStartTextAmpm(ampm); GlobalFunctions.storeString('startTextAmpm', ampm) } else { setClockoutTime(time); GlobalFunctions.storeString('clockouttime', time); setFinishTextAmpm(ampm); GlobalFunctions.storeString('finishTextAmpm', ampm) }
           if (counter % 2 != 0) {
             geocodelocation(new GeoPoint(Globals.location.coords.latitude, Globals.location.coords.longitude))
               .then(result => {
                 console.log('shift ended')
-                setDoc(doc(firestore, "Data", "HoursWorked"), {
-                  [currentDate.getFullYear() + "-" + String(currentDate.getMonth()+1).padStart(2, "0") + "-" + 
-                    String(currentDate.getDate()).padStart(2, "0")
-                  ]: {[name]: {
-                      [(counter-1)]: {
-                        finishtime: time, 
-                        finishlocation: result,
-                        finishampm: ampm,
-                      }
-                    }}
-                }, {merge: true});  
+                setDoc(doc(firestore, 'HoursWorked', GlobalFunctions.dateKey(currentDate)), {
+                  [name]: {
+                    [(counter-1)]: {
+                      finishtime: time,
+                      finishlocation: result,
+                      finishampm: ampm
+                    }
+                  }
+                }, { merge: true })
               });
           }
           else {
             geocodelocation(new GeoPoint(Globals.location.coords.latitude, Globals.location.coords.longitude))
               .then(result => {
                 console.log('shift started')
-                setDoc(doc(firestore, "Data", "HoursWorked"), {
-                  [currentDate.getFullYear() + "-" + String(currentDate.getMonth()+1).padStart(2, "0") + "-" + 
-                    String(currentDate.getDate()).padStart(2, "0")
-                  ]: {[name]: {
-                      [(counter)]: {
-                        starttime: time, 
-                        startlocation: result,
-                        startampm: ampm,
-                      }
-                    }}            
-                }, {merge: true}); 
+                setDoc(doc(firestore, 'HoursWorked', GlobalFunctions.dateKey(currentDate)), {
+                  [name]: {
+                    [(counter)]: {
+                      starttime: time,
+                      startlocation: result,
+                      startampm: ampm
+                    }
+                  }
+                }, { merge: true })
               });
           }
           const newcounter = counter + 1

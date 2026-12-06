@@ -2,10 +2,8 @@
 /* eslint-disable react/prop-types */
 import React, { useRef, useState, useEffect } from 'react'
 import { StyleSheet, View, TouchableOpacity, Text, ScrollView } from 'react-native'
-import { doc, onSnapshot } from 'firebase/firestore'
 import BottomSheet from '@gorhom/bottom-sheet'
 import { Feather } from '@expo/vector-icons'
-import { firestore } from '../../firebase'
 import { windowWidth } from '../components/global/Dimensions'
 import GlobalStyles from '../GlobalStyles'
 import { StatusBar } from 'expo-status-bar'
@@ -21,14 +19,10 @@ export default function AdminHome ({ setter }) {
   const bottomSheetRef = useRef(BottomSheet)
 
   useEffect(() => {
-    GlobalFunctions.getHoursDoc().then((returneddoc) => {
-      setFileHolder(returneddoc)
-    })
-    const unsubscribe = onSnapshot(doc(firestore, 'Data', 'HoursWorked'), (snap) => {
-      if (snap) { setFileHolder(snap.data()) }
-    })
-    return () => unsubscribe()
-  }, [])
+    // The selected day plus the 6 before it covers both the day view and the Sunday weekly totals
+    const [year, month, day] = dayHolder.split('-').map(Number)
+    return GlobalFunctions.subscribeWeekOfHours(new Date(year, month - 1, day), setFileHolder)
+  }, [dayHolder])
 
   return (
     <View style={homestyles.container}>

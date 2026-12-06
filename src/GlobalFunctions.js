@@ -1,7 +1,7 @@
 import * as Location from 'expo-location'
 import Globals from './GlobalValues'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { getDoc, doc } from 'firebase/firestore'
+import { getDoc, doc, collection, query, where, documentId, onSnapshot } from 'firebase/firestore'
 import { firestore } from '../firebase'
 import { Alert, Platform } from 'react-native'
 
@@ -70,10 +70,45 @@ const removeItemValue = async (key) => {
   }
 }
 
-const getHoursDoc = async () => {
-  await getDoc(doc(firestore, 'Data', 'HoursWorked')).then((result) => {
-    return result.data()
-  })
+const dateKey = (date) =>
+  date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
+
+// Shifts used to be saved into one Data/HoursWorked doc, which grows until it
+// hits Firestore's 1 MB doc limit and every write fails. Each day now has its
+// own HoursWorked/{YYYY-MM-DD} doc. The old doc is read once, never written,
+// so shifts saved before the switch still show up.
+let legacyHours
+const getLegacyHours = () => {
+  if (!legacyHours) {
+    legacyHours = getDoc(doc(firestore, 'Data', 'HoursWorked'))
+      .then((snap) => snap.data() || {})
+      .catch((e) => { console.log('legacy hours error: ' + e); legacyHours = null; return {} })
+  }
+  return legacyHours
 }
 
-export default { _getLocationAsync, getObject, storeObject, storeString, getString, removeItemValue, getHoursDoc }
+// Calls onChange with { 'YYYY-MM-DD': { name: { shiftIndex: shift } } } for
+// endDate and the 6 days before it. Returns the unsubscribe function.
+const subscribeWeekOfHours = (endDate, onChange) => {
+  const startDate = new Date(endDate)
+  startDate.setDate(startDate.getDate() - 6)
+  let legacy = {}
+  let days = {}
+  let active = true
+  const emit = () => { if (active) onChange({ ...legacy, ...days }) }
+  getLegacyHours().then((data) => { legacy = data; emit() })
+  const unsubscribe = onSnapshot(
+    query(collection(firestore, 'HoursWorked'),
+      where(documentId(), '>=', dateKey(startDate)),
+      where(documentId(), '<=', dateKey(endDate))),
+    (snap) => {
+      days = {}
+      snap.forEach((daydoc) => { days[daydoc.id] = daydoc.data() })
+      emit()
+    },
+    (e) => console.log('hours listener error: ' + e)
+  )
+  return () => { active = false; unsubscribe() }
+}
+
+export default { _getLocationAsync, getObject, storeObject, storeString, getString, removeItemValue, dateKey, subscribeWeekOfHours }
