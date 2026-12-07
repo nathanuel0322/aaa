@@ -81,6 +81,17 @@ const isApprovedWorker = async (user) => {
   }
 }
 
+// Admins are listed by display name in Data/AdminUsers (edited in the Firebase console)
+const isAdminUser = async (user) => {
+  try {
+    const admins = (await getDoc(doc(firestore, 'Data', 'AdminUsers'))).data() || {}
+    return Boolean(user.displayName && admins[user.displayName])
+  } catch (e) {
+    console.log('admin check error: ' + e)
+    return false
+  }
+}
+
 const dateKey = (date) =>
   date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
 
@@ -122,4 +133,4 @@ const subscribeWeekOfHours = (endDate, onChange) => {
   return () => { active = false; unsubscribe() }
 }
 
-export default { _getLocationAsync, getObject, storeObject, storeString, getString, removeItemValue, isApprovedWorker, dateKey, subscribeWeekOfHours }
+export default { _getLocationAsync, getObject, storeObject, storeString, getString, removeItemValue, isApprovedWorker, isAdminUser, dateKey, subscribeWeekOfHours }

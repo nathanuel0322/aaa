@@ -1,6 +1,6 @@
 /* eslint-disable react/prop-types */
-import React, { createContext, useState } from 'react'
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
+import React, { createContext, useEffect, useState } from 'react'
+import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth'
 import { Alert } from 'react-native'
 import { auth } from '../../../firebase'
 import GlobalFunctions from '../../GlobalFunctions'
@@ -8,14 +8,33 @@ import GlobalFunctions from '../../GlobalFunctions'
 export const AuthContext = createContext()
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null)
+  // undefined until Firebase restores any saved session, null when no approved
+  // user is signed in, else { user, isAdmin }. Set in one call once both checks
+  // finish, so a screen never renders for a user who isn't approved yet or with
+  // the admin flag still unknown.
+  const [session, setSession] = useState(undefined)
+
+  useEffect(() => onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+      setSession(null)
+      return
+    }
+    const [approved, isAdmin] = await Promise.all([
+      GlobalFunctions.isApprovedWorker(user),
+      GlobalFunctions.isAdminUser(user)
+    ])
+    // Signed out or switched accounts while the checks ran
+    if (auth.currentUser?.uid !== user.uid) return
+    // Unapproved users are signed out by keepIfApproved, not here: register
+    // still needs them signed in to set their name.
+    setSession(approved ? { user, isAdmin } : null)
+  }), [])
 
   // Signs out anyone whose email isn't on the approved workers list
   const keepIfApproved = async () => {
     if (await GlobalFunctions.isApprovedWorker(auth.currentUser)) return true
     await signOut(auth).catch(error => console.error(error))
     GlobalFunctions.removeItemValue('name')
-    setUser(false)
     Alert.alert("Your account hasn't been approved yet.", 'Ask your manager to add your email to the approved workers list, then sign in again.', [
       { text: 'OK' }
     ])
@@ -25,8 +44,7 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider
       value={{
-        user,
-        setUser,
+        session,
         login: async (email, password) => {
           await signInWithEmailAndPassword(auth, email, password)
             .then(async () => {
@@ -82,7 +100,6 @@ export const AuthProvider = ({ children }) => {
           await signOut(auth)
             .then(() => {
               GlobalFunctions.removeItemValue('name')
-              setUser(false)
             })
             .catch(error => {
               console.error(error)
