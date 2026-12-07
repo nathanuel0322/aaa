@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One doc per day of shifts (YYYY-MM-DD)
+    match /HoursWorked/{day} {
+      allow read, write: if request.auth != null;
+    }
+    // Old single doc of all shifts; older app builds still write here
+    match /Data/HoursWorked {
+      allow read, write: if request.auth != null;
+    }
+    // Read before sign-in to pick the admin screen; edited only in the console
+    match /Data/AdminUsers {
+      allow read: if true;
+    }
+  }
+}
