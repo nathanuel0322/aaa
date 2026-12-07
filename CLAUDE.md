@@ -5,6 +5,10 @@
 - `sharp-cli` is not used in code; keep it on a version whose `sharp` is patched (currently `^6.1.0` → sharp 0.35.4).
 - Check `npm audit` after dependency changes. Expo 46 is old; many remaining advisories need an Expo major upgrade.
 
+# Testing on web
+
+- Local test: `npx firebase-tools@13 emulators:start --only auth,firestore --project triplea-63044`, then `node scripts/seed-emulators.mjs`, then `USE_FIREBASE_EMULATORS=1 NODE_OPTIONS=--openssl-legacy-provider npx expo start --web` (needs Java; test logins are in the seed script). The app waits for location permission before it leaves the splash screen.
+
 ## Pull requests
 
 - No pull requests: I'm the only programmer here. When work is done, commit and push it without asking.
