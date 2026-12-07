@@ -1,17 +1,30 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Signed in with an email that has a doc in ApprovedWorkers (doc id = lowercase email)
+    function isApprovedWorker() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/ApprovedWorkers/$(request.auth.token.email.lower()));
+    }
+
     // One doc per day of shifts (YYYY-MM-DD)
     match /HoursWorked/{day} {
-      allow read, write: if request.auth != null;
+      allow read, write: if isApprovedWorker();
     }
     // Old single doc of all shifts; older app builds still write here
     match /Data/HoursWorked {
-      allow read, write: if request.auth != null;
+      allow read, write: if isApprovedWorker();
     }
     // Read before sign-in to pick the admin screen; edited only in the console
     match /Data/AdminUsers {
       allow read: if true;
+    }
+    // Added and removed only in the console. Workers can check only their own entry.
+    match /ApprovedWorkers/{email} {
+      allow get: if request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == email;
     }
   }
 }

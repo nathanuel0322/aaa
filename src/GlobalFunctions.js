@@ -70,6 +70,17 @@ const removeItemValue = async (key) => {
   }
 }
 
+// Only emails with a doc in ApprovedWorkers (added in the Firebase console) can
+// read or save hours; the Firestore rules enforce this, this just lets the app say so.
+const isApprovedWorker = async (user) => {
+  try {
+    return (await getDoc(doc(firestore, 'ApprovedWorkers', user.email.toLowerCase()))).exists()
+  } catch (e) {
+    console.log('approval check error: ' + e)
+    return false
+  }
+}
+
 const dateKey = (date) =>
   date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
 
@@ -111,4 +122,4 @@ const subscribeWeekOfHours = (endDate, onChange) => {
   return () => { active = false; unsubscribe() }
 }
 
-export default { _getLocationAsync, getObject, storeObject, storeString, getString, removeItemValue, dateKey, subscribeWeekOfHours }
+export default { _getLocationAsync, getObject, storeObject, storeString, getString, removeItemValue, isApprovedWorker, dateKey, subscribeWeekOfHours }
