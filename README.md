@@ -1,8 +1,8 @@
 # AAA Maintenance
 
-A time-clock app for the workers at AAA Maintenance. Workers clock in and out from their phones, and the app records where they were each time. Managers pick a day on a calendar and see every worker's shifts, locations and total hours.
+A time-clock app for the workers at AAA Maintenance. Workers clock in and out from their phones, and the app records where they were each time. Managers pick a day on a calendar and see every worker's shifts, locations, and total hours.
 
-Built with Expo and React Native, so the same code runs on iOS, Android and the web. Firebase handles sign-in and stores the shifts.
+Built with Expo and React Native, so the same code runs on iOS, Android, and the web. Firebase handles sign-in and stores the shifts.
 
 ## What it does
 
