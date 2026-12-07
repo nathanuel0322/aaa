@@ -73,3 +73,6 @@ web-build/
 dist/
 
 # @end expo-cli
+# Firebase emulator logs
+firebase-debug.log
+firestore-debug.log
