@@ -5,7 +5,19 @@ import { getDoc, doc, collection, query, where, documentId, onSnapshot } from 'f
 import { firestore } from '../firebase'
 import { Alert, Platform } from 'react-native'
 
-export const _getLocationAsync = async () => {
+const LOCATION_TIMEOUT_MS = 15000
+const LOCATION_RETRY_MS = 5000
+const LAST_KNOWN_MAX_AGE_MS = 5 * 60 * 1000
+const WEB_PERMISSION_DENIED = 1 // GeolocationPositionError.PERMISSION_DENIED
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// True if the app may use location. Not timed: on native the user may be
+// reading the system prompt. On web, expo-location's permission calls are
+// themselves position requests with no timeout, so they're skipped there; the
+// browser asks on the first position request instead.
+const hasLocationPermission = async () => {
+  if (Platform.OS === 'web') return true
   const AsyncAlert = async () => new Promise((resolve) => {
     Alert.alert(
       'Location Permissions',
@@ -28,16 +40,40 @@ export const _getLocationAsync = async () => {
       }
     })
   }
-  const { status } = await Location.requestForegroundPermissionsAsync()
-  const currentlocation = await Location.getCurrentPositionAsync({})
-  if (currentlocation) {
-    Globals.location = currentlocation
-  } else {
-    if (status !== 'granted') {
-      return false
-    }
+  return (await Location.requestForegroundPermissionsAsync()).granted
+}
+
+// A fresh fix within LOCATION_TIMEOUT_MS, else a position from the last few
+// minutes, else null. 'denied' if the browser refuses.
+const tryGetLocation = async () => {
+  try {
+    const fix = await Promise.race([Location.getCurrentPositionAsync({}), wait(LOCATION_TIMEOUT_MS)])
+    if (fix) return fix
+  } catch (e) {
+    if (Platform.OS === 'web' && e?.code === WEB_PERMISSION_DENIED) return 'denied'
+    console.log('location error: ' + (e?.message || e))
   }
-  return true
+  return Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS }).catch(() => null)
+}
+
+// Saves the device location in Globals.location for clocking in. Resolves true
+// once there is one, false if location permission is denied. When no location
+// comes through it tells the user once and keeps trying, instead of waiting
+// forever on a request that never answers.
+export const _getLocationAsync = async () => {
+  if (!(await hasLocationPermission())) return false
+  for (let attempt = 0; ; attempt++) {
+    const location = await tryGetLocation()
+    if (location === 'denied') return false
+    if (location) {
+      Globals.location = location
+      return true
+    }
+    if (attempt === 0) {
+      Alert.alert("Can't find your location", 'Make sure Location Services are on. The app will keep trying.')
+    }
+    await wait(LOCATION_RETRY_MS)
+  }
 }
 
 const getObject = async (itemstring) => {
