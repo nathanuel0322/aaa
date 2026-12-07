@@ -1,12 +1,11 @@
 /* eslint-disable space-infix-ops */
 /* eslint-disable react/prop-types */
 import React, { useEffect, useRef, useState } from 'react'
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native'
-import { doc, setDoc, GeoPoint } from 'firebase/firestore'
+import { StyleSheet, View, Text, TouchableOpacity, Alert } from 'react-native'
+import { doc, setDoc } from 'firebase/firestore'
 import BottomSheet from '@gorhom/bottom-sheet'
 import { Feather } from '@expo/vector-icons'
 import { auth, firestore } from '../../firebase'
-import Globals from '../GlobalValues'
 import GlobalStyles from '../GlobalStyles'
 import { StatusBar } from 'expo-status-bar'
 import SettingsBottomSheet from '../components/global/settingsbottomsheet'
@@ -25,6 +24,8 @@ export default function Home ({ passedDate }) {
   const bottomSheetRef = useRef(BottomSheet)
   const [fileholder, setFileHolder] = useState()
   const [name, setName] = useState('name here')
+  const [locating, setLocating] = useState(false)
+  const locatingRef = useRef(false)
 
   useEffect(() => {
     GlobalFunctions.getString('name').then((gottenname) => {
@@ -93,10 +94,27 @@ export default function Home ({ passedDate }) {
         shadowOpacity: 0.65,
         shadowRadius: 16.0
       }}
-        onPress={() => {
+        disabled={locating}
+        onPress={async () => {
+          // Ignore taps while a location is pending: each would toggle the shift again
+          if (locatingRef.current) return
+          const currentDate = new Date()
+          locatingRef.current = true
+          setLocating(true)
+          const location = await GlobalFunctions.getLocationNow()
+          locatingRef.current = false
+          setLocating(false)
+          const action = isClockedIn ? 'clock out' : 'clock in'
+          if (location === 'denied') {
+            Alert.alert('Location is off', `Turn on location access for this app to ${action}. Your location is saved with each shift.`)
+            return
+          }
+          if (!location) {
+            Alert.alert("Can't find your location", `Make sure Location Services are on, then try to ${action} again.`)
+            return
+          }
           setIsClockedIn(!isClockedIn)
           GlobalFunctions.storeObject('isClockedin', !isClockedIn)
-          const currentDate = new Date()
           GlobalFunctions.getObject('dateonpress').then((gottendateonpress) => {
             const dateformholder = new Date(gottendateonpress)
             if (dateformholder.getDay() < currentDate.getDay()) {
@@ -113,7 +131,7 @@ export default function Home ({ passedDate }) {
 
           if (!isClockedIn) { setCurrentTime(time); GlobalFunctions.storeString('currentTime', time); setStartTextAmpm(ampm); GlobalFunctions.storeString('startTextAmpm', ampm) } else { setClockoutTime(time); GlobalFunctions.storeString('clockouttime', time); setFinishTextAmpm(ampm); GlobalFunctions.storeString('finishTextAmpm', ampm) }
           if (counter % 2 != 0) {
-            geocodelocation(new GeoPoint(Globals.location.coords.latitude, Globals.location.coords.longitude))
+            geocodelocation(location.coords)
               .then(result => {
                 console.log('shift ended')
                 setDoc(doc(firestore, 'HoursWorked', GlobalFunctions.dateKey(currentDate)), {
@@ -128,7 +146,7 @@ export default function Home ({ passedDate }) {
               });
           }
           else {
-            geocodelocation(new GeoPoint(Globals.location.coords.latitude, Globals.location.coords.longitude))
+            geocodelocation(location.coords)
               .then(result => {
                 console.log('shift started')
                 setDoc(doc(firestore, 'HoursWorked', GlobalFunctions.dateKey(currentDate)), {
@@ -147,7 +165,11 @@ export default function Home ({ passedDate }) {
           GlobalFunctions.storeObject('counter', newcounter)
         }}
       >
-        {isClockedIn
+        {locating
+          ? <Text style={{ color: 'white', paddingHorizontal: 100, paddingVertical: 20, fontWeight: 'bold' }}>
+            Getting location…
+          </Text>
+          : isClockedIn
           ? <Text style={{ color: 'white', paddingHorizontal: 100, paddingVertical: 20, fontWeight: 'bold' }}>
             Clock Out
           </Text>

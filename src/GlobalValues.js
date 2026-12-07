@@ -1,3 +1,1 @@
-export default {
-  location: null
-}
+export default {}

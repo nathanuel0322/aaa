@@ -1,5 +1,4 @@
 import * as Location from 'expo-location'
-import Globals from './GlobalValues'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { getDoc, doc, collection, query, where, documentId, onSnapshot } from 'firebase/firestore'
 import { firestore } from '../firebase'
@@ -56,24 +55,30 @@ const tryGetLocation = async () => {
   return Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS }).catch(() => null)
 }
 
-// Saves the device location in Globals.location for clocking in. Resolves true
-// once there is one, false if location permission is denied. When no location
-// comes through it tells the user once and keeps trying, instead of waiting
-// forever on a request that never answers.
+// Resolves true once the device can give a location, false if location
+// permission is denied. Gates the app at launch. When no location comes through
+// it tells the user once and keeps trying, instead of waiting forever on a
+// request that never answers.
 export const _getLocationAsync = async () => {
   if (!(await hasLocationPermission())) return false
   for (let attempt = 0; ; attempt++) {
     const location = await tryGetLocation()
     if (location === 'denied') return false
-    if (location) {
-      Globals.location = location
-      return true
-    }
+    if (location) return true
     if (attempt === 0) {
       Alert.alert("Can't find your location", 'Make sure Location Services are on. The app will keep trying.')
     }
     await wait(LOCATION_RETRY_MS)
   }
+}
+
+// The device location right now, for clocking in or out: a position, 'denied'
+// if location permission is off, or null if none came through. Only checks
+// permission (never prompts), since the launch check already asked. On web that
+// check hangs, so the browser's answer to the request decides instead.
+const getLocationNow = async () => {
+  if (Platform.OS !== 'web' && !(await Location.getForegroundPermissionsAsync()).granted) return 'denied'
+  return tryGetLocation()
 }
 
 const getObject = async (itemstring) => {
@@ -169,4 +174,4 @@ const subscribeWeekOfHours = (endDate, onChange) => {
   return () => { active = false; unsubscribe() }
 }
 
-export default { _getLocationAsync, getObject, storeObject, storeString, getString, removeItemValue, isApprovedWorker, isAdminUser, dateKey, subscribeWeekOfHours }
+export default { _getLocationAsync, getLocationNow, getObject, storeObject, storeString, getString, removeItemValue, isApprovedWorker, isAdminUser, dateKey, subscribeWeekOfHours }
