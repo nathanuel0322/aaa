@@ -5,6 +5,8 @@
         "clockedin",
         "finishampm",
         "finishtextampm",
+        "Firestore",
+        "firestore",
         "millisub",
         "nameinarray",
         "nomilitarytime",
@@ -12,6 +14,7 @@
         "sbsstyles",
         "startampm",
         "starttextampm",
-        "tomilliseconds"
+        "tomilliseconds",
+        "triplea"
     ]
 }
