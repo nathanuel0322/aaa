@@ -101,9 +101,15 @@ export default function Home ({ passedDate }) {
           const currentDate = new Date()
           locatingRef.current = true
           setLocating(true)
-          const location = await GlobalFunctions.getLocationNow()
-          locatingRef.current = false
-          setLocating(false)
+          let location = null
+          try {
+            location = await GlobalFunctions.getLocationNow()
+          } catch (e) {
+            console.log('location error: ' + (e?.message || e))
+          } finally {
+            locatingRef.current = false
+            setLocating(false)
+          }
           const action = isClockedIn ? 'clock out' : 'clock in'
           if (location === 'denied') {
             Alert.alert('Location is off', `Turn on location access for this app to ${action}. Your location is saved with each shift.`)
