@@ -62,12 +62,16 @@ export default function Home ({ passedDate }) {
     return () => unsubscribe()
   }, [])
 
+  // The street address for coords, or the coordinates themselves when there's no
+  // address (offline, no match, or no geocoder on web), so the shift is still saved.
   async function geocodelocation (coords) {
-    let holder
-    await reverseGeocodeAsync({ latitude: coords.latitude, longitude: coords.longitude }).then((result) => {
-      holder = result[0].name + ', ' + result[0].city + ', ' + result[0].region + ' ' + result[0].postalCode
-    })
-    return holder
+    try {
+      const [place] = await reverseGeocodeAsync({ latitude: coords.latitude, longitude: coords.longitude })
+      if (place) return place.name + ', ' + place.city + ', ' + place.region + ' ' + place.postalCode
+    } catch (e) {
+      console.log('geocode error: ' + (e?.message || e))
+    }
+    return coords.latitude.toFixed(5) + ', ' + coords.longitude.toFixed(5)
   }
 
   return (
